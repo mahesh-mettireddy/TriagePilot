@@ -32,6 +32,11 @@ data/live/
 audit_chain.json
 *.pptx
 *.pdf
+*.mp4
+*.mov
+*.mkv
+*.zip
+scratch/
 Presenter_Kit/
 DEMO_WALKTHROUGH.md
 READINESS.md
