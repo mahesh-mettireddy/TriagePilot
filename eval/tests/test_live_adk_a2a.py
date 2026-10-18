@@ -201,3 +201,49 @@ def test_connectors_status_endpoint() -> None:
         "KnowledgePort",
         "WritePort",
     }
+
+
+def test_live_commit_ast_sandbox_blocks_rce_and_allows_safe_fix() -> None:
+    """
+    Verify that POST /api/live/commit deterministically blocks dangerous imports,
+    dynamic execution (eval/exec/open/__import__), and dunder traversal, while
+    allowing legitimate domain code fixes.
+    """
+    for malicious_snippet in [
+        "import os\nos.system('id')\n",
+        "import subprocess\nsubprocess.run(['ls'])\n",
+        "from pathlib import Path\n",
+        "x = eval('1+1')\n",
+        "y = ().__class__.__base__\n",
+    ]:
+        bad_resp = client.post(
+            "/api/live/commit",
+            json={
+                "path": "app/limits/daily_limit.py",
+                "content": malicious_snippet,
+                "commit_message": "attempt unsafe code",
+            },
+        )
+        assert bad_resp.status_code == 400
+        assert "Disallowed" in bad_resp.json()["detail"]
+
+    # Also verify A2A v0.3 message/send method works alongside v0.2 tasks/send
+    msg_resp = client.post(
+        "/a2a",
+        json={
+            "jsonrpc": "2.0",
+            "id": "req-a2a-v03",
+            "method": "message/send",
+            "params": {
+                "id": "task-a2a-v03-01",
+                "message": {
+                    "role": "user",
+                    "parts": [{"type": "text", "text": "How do I add an international beneficiary?"}],
+                    "metadata": {"scenario_id": "S10"},
+                },
+            },
+        },
+    )
+    assert msg_resp.status_code == 200
+    assert msg_resp.json()["result"]["status"]["state"] == "completed"
+

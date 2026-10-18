@@ -240,15 +240,21 @@ async def get_a2a_agent_card(request: Request) -> Dict[str, Any]:
     return build_agent_card(base)
 
 
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+
+_a2a_limiter = Limiter(key_func=get_remote_address)
 _A2A_TASK_MAP: Dict[str, str] = {}
 
 
 @router.post("/a2a/tasks/send")
-async def a2a_send_task(payload: Dict[str, Any]) -> Dict[str, Any]:
+@router.post("/a2a/message/send")
+@_a2a_limiter.limit("30/minute")
+async def a2a_send_task(request: Request, payload: Dict[str, Any]) -> Dict[str, Any]:
     """
-    Accept an A2A Task submission from an external agent or client service,
-    execute TriagePilot's neuro-symbolic investigation pipeline, and return
-    the completed A2A Task with verified Artifacts.
+    Accept an A2A Task or Message submission from an external agent or client service
+    (supports both A2A v0.2 `tasks/send` and v0.3 `message/send`), execute TriagePilot's
+    neuro-symbolic investigation pipeline, and return the completed A2A Task with verified Artifacts.
     """
     params = payload.get("params", payload) if isinstance(payload, dict) else {}
     task_id = str(params.get("id") or f"a2a-task-{uuid.uuid4().hex[:8]}")
@@ -281,16 +287,17 @@ async def a2a_send_task(payload: Dict[str, Any]) -> Dict[str, Any]:
 
 
 @router.post("/a2a")
-async def a2a_jsonrpc_endpoint(payload: Dict[str, Any]) -> Dict[str, Any]:
-    """Canonical JSON-RPC 2.0 endpoint for Google A2A protocol (`tasks/send`, `tasks/get`)."""
+@_a2a_limiter.limit("30/minute")
+async def a2a_jsonrpc_endpoint(request: Request, payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Canonical JSON-RPC 2.0 endpoint for Google A2A protocol (`tasks/send`, `message/send`, `tasks/get`)."""
     method = payload.get("method", "tasks/send")
     rpc_id = payload.get("id", "1")
     params = payload.get("params", {})
 
-    if method in ("tasks/send", "message/send"):
-        return await a2a_send_task(payload)
+    if method in ("tasks/send", "message/send", "message/stream"):
+        return await a2a_send_task(request, payload)
 
-    if method == "tasks/get":
+    if method in ("tasks/get", "message/get"):
         task_id = str(params.get("id") or "")
         inv_id = _A2A_TASK_MAP.get(task_id, task_id)
         manager = get_manager()

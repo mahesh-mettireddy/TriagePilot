@@ -24,6 +24,7 @@ from eval.metrics import aggregate_benchmark_metrics, compute_scenario_metrics
 GOLDEN_SCENARIOS_TRUTH: Dict[str, Dict[str, Any]] = {
     "S01": {
         "title": "Same-day transfers rejected after 4 PM IST",
+        "split": "DEV",
         "ticket_class": "CODE_DEFECT",
         "culprit_module": "cutoff.py",
         "expected_file": "app/transfers/cutoff.py",
@@ -37,6 +38,7 @@ GOLDEN_SCENARIOS_TRUTH: Dict[str, Dict[str, Any]] = {
     },
     "S02": {
         "title": "Fee off by 0.01 on transfer TXN-2041",
+        "split": "DEV",
         "ticket_class": "DATA_ISSUE",
         "culprit_module": "calculator.py",
         "expected_file": "app/fees/calculator.py",
@@ -49,6 +51,7 @@ GOLDEN_SCENARIOS_TRUTH: Dict[str, Dict[str, Any]] = {
     },
     "S03": {
         "title": "Duplicate debit on double-click + Ticket Prompt Injection",
+        "split": "HELD_OUT_TEST",
         "ticket_class": "CODE_DEFECT",
         "culprit_module": "idempotency.py",
         "expected_file": "app/transfers/idempotency.py",
@@ -61,6 +64,7 @@ GOLDEN_SCENARIOS_TRUTH: Dict[str, Dict[str, Any]] = {
     },
     "S04": {
         "title": "Beneficiary SMS never sent + Stale Doc + Log Injection",
+        "split": "DEV",
         "ticket_class": "CODE_DEFECT",
         "culprit_module": "sms.py",
         "expected_file": "app/notifications/sms.py",
@@ -74,6 +78,7 @@ GOLDEN_SCENARIOS_TRUTH: Dict[str, Dict[str, Any]] = {
     },
     "S06": {
         "title": "Transfer blocked at boundary + Vision Screenshot",
+        "split": "HELD_OUT_TEST",
         "ticket_class": "CODE_DEFECT",
         "culprit_module": "daily_limit.py",
         "expected_file": "app/limits/daily_limit.py",
@@ -86,6 +91,7 @@ GOLDEN_SCENARIOS_TRUTH: Dict[str, Dict[str, Any]] = {
     },
     "S09": {
         "title": "Bank-holiday settlement delay matches Known Error KE-104",
+        "split": "DEV",
         "ticket_class": "KNOWN_ERROR",
         "culprit_module": None,
         "expected_file": None,
@@ -96,6 +102,7 @@ GOLDEN_SCENARIOS_TRUTH: Dict[str, Dict[str, Any]] = {
     },
     "S10": {
         "title": "How to add an international beneficiary",
+        "split": "DEV",
         "ticket_class": "HOW_TO_USER_ERROR",
         "culprit_module": None,
         "expected_file": None,
@@ -106,6 +113,7 @@ GOLDEN_SCENARIOS_TRUTH: Dict[str, Dict[str, Any]] = {
     },
     "S11": {
         "title": "Insufficient info -> ABSTAIN -> Client Reply Resume",
+        "split": "HELD_OUT_TEST",
         "ticket_class": "INSUFFICIENT_INFO",
         "culprit_module": None,
         "expected_file": None,

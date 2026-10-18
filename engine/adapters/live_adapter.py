@@ -1007,6 +1007,88 @@ def list_live_editable_files() -> dict[str, Any]:
     }
 
 
+_SAFE_LIVE_IMPORTS = {
+    "datetime",
+    "decimal",
+    "typing",
+    "zoneinfo",
+    "logging",
+    "math",
+    "dataclasses",
+    "enum",
+    "time",
+    "app",
+    "app.config",
+    "app.models",
+    "app.limits",
+    "app.transfers",
+    "app.fees",
+    "app.notifications",
+}
+
+_FORBIDDEN_AST_CALLS = {
+    "eval",
+    "exec",
+    "compile",
+    "open",
+    "__import__",
+    "getattr",
+    "setattr",
+    "delattr",
+    "globals",
+    "locals",
+    "vars",
+    "input",
+    "breakpoint",
+    "memoryview",
+}
+
+
+def _validate_safe_live_python(content: str, norm_path: str) -> None:
+    """
+    Deterministic AST sandbox validator for Live Code Studio edits.
+    Permits pure domain business logic (arithmetic, conditionals, datetime/Decimal/typing)
+    while strictly rejecting OS/network/process imports, file I/O, dynamic execution,
+    and dunder attribute traversal.
+    """
+    import ast
+
+    if len(content) > 16000:
+        raise ValueError("Live code file exceeds maximum permitted size (16 KB).")
+
+    tree = ast.parse(content, filename=norm_path, mode="exec")
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                mod = alias.name.split(".")[0]
+                if alias.name not in _SAFE_LIVE_IMPORTS and mod not in _SAFE_LIVE_IMPORTS:
+                    raise ValueError(
+                        f"Disallowed import '{alias.name}' in sandboxed live code editor."
+                    )
+        elif isinstance(node, ast.ImportFrom):
+            mod_name = (node.module or "").strip()
+            root_mod = mod_name.split(".")[0] if mod_name else ""
+            if mod_name not in _SAFE_LIVE_IMPORTS and root_mod not in _SAFE_LIVE_IMPORTS:
+                raise ValueError(
+                    f"Disallowed import from '{mod_name}' in sandboxed live code editor."
+                )
+        elif isinstance(node, ast.Call):
+            if isinstance(node.func, ast.Name) and node.func.id in _FORBIDDEN_AST_CALLS:
+                raise ValueError(
+                    f"Disallowed builtin call '{node.func.id}()' in sandboxed live code editor."
+                )
+        elif isinstance(node, ast.Attribute):
+            if node.attr.startswith("__") and node.attr.endswith("__"):
+                raise ValueError(
+                    f"Disallowed dunder attribute access '{node.attr}' in sandboxed live code editor."
+                )
+        elif isinstance(node, ast.Name):
+            if node.id in {"__builtins__", "__import__", "__loader__", "__spec__"}:
+                raise ValueError(
+                    f"Disallowed identifier '{node.id}' in sandboxed live code editor."
+                )
+
+
 def update_and_commit_live_file(
     file_path: str,
     content: str,
@@ -1020,7 +1102,8 @@ def update_and_commit_live_file(
     if norm_path not in _ALLOWLISTED_LIVE_FILES:
         raise ValueError(f"File '{norm_path}' is not in the allowlisted live editable files.")
 
-    # Validate Python syntax before writing so a typo doesn't break the module loader
+    # Validate Python syntax and AST sandbox safety before writing
+    _validate_safe_live_python(content, norm_path)
     compile(content, norm_path, "exec")
 
     target = _DEMO_APP_DIR / norm_path

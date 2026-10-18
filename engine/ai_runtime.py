@@ -15,6 +15,48 @@ from engine.observability import emit_log, increment_metric
 logger = logging.getLogger(__name__)
 
 
+def get_flash_model() -> str:
+    """Return the configured fast routing/synthesis model (default: gemini-2.5-flash)."""
+    return (
+        os.getenv("TRIAGEPILOT_FLASH_MODEL")
+        or os.getenv("TRIAGEPILOT_MODEL_FLASH")
+        or "gemini-2.5-flash"
+    ).strip()
+
+
+def get_pro_model() -> str:
+    """Return the configured deep reasoning/hypothesis model (default: gemini-2.5-pro)."""
+    return (
+        os.getenv("TRIAGEPILOT_PRO_MODEL")
+        or os.getenv("TRIAGEPILOT_HYPOTHESIS_MODEL")
+        or os.getenv("TRIAGEPILOT_MODEL_PRO")
+        or "gemini-2.5-pro"
+    ).strip()
+
+
+def _candidate_models(requested_model: str) -> list[str]:
+    """
+    Build an ordered chain of candidate models starting with `requested_model`,
+    followed by any configured fallback model (`TRIAGEPILOT_FALLBACK_MODEL`)
+    and next-level active Gemini models so version transitions or retirements
+    route seamlessly without service interruption.
+    """
+    env_fallback = (os.getenv("TRIAGEPILOT_FALLBACK_MODEL") or "").strip()
+    candidates: list[str] = [requested_model]
+    if env_fallback and env_fallback not in candidates:
+        candidates.append(env_fallback)
+    low = requested_model.lower()
+    next_level = (
+        [get_flash_model(), "gemini-2.5-flash", "gemini-2.0-flash"]
+        if "pro" in low
+        else ["gemini-2.0-flash", "gemini-2.5-pro"]
+    )
+    for m in next_level:
+        if m and m not in candidates:
+            candidates.append(m)
+    return candidates
+
+
 @dataclass(frozen=True)
 class AIRuntimeStatus:
     provider: str
@@ -38,6 +80,7 @@ class AIRuntime:
         project = os.getenv("GOOGLE_CLOUD_PROJECT") or os.getenv("GCP_PROJECT_ID")
         location = os.getenv("GOOGLE_CLOUD_LOCATION", "us-central1")
         api_key = os.getenv("GOOGLE_API_KEY")
+        configured_models = (get_flash_model(), get_pro_model())
 
         if use_vertex and project:
             # Vertex mode is valid only when Application Default Credentials
@@ -63,14 +106,14 @@ class AIRuntime:
                 provider="vertex_ai",
                 mode="vertex_ai",
                 configured=True,
-                models=("gemini-2.5-flash", "gemini-2.5-pro"),
+                models=configured_models,
             )
         if api_key:
             return AIRuntimeStatus(
                 provider="google_genai",
                 mode="api_key",
                 configured=True,
-                models=("gemini-2.5-flash", "gemini-2.5-pro"),
+                models=configured_models,
             )
 
         reason = "Set GOOGLE_GENAI_USE_VERTEXAI=true and GOOGLE_CLOUD_PROJECT, or GOOGLE_API_KEY."
@@ -161,76 +204,94 @@ class AIRuntime:
             return None
 
         loop = asyncio.get_running_loop()
+        candidates = _candidate_models(model)
+        last_error = "unknown"
 
-        def call() -> Any:
-            return client.models.generate_content(
-                model=model,
-                contents=bounded_prompt,
-                config=config,
-            )
+        for idx, active_model in enumerate(candidates):
+            def call(m: str = active_model) -> Any:
+                return client.models.generate_content(
+                    model=m,
+                    contents=bounded_prompt,
+                    config=config,
+                )
 
-        try:
-            started = time.perf_counter()
-            response = await asyncio.wait_for(
-                loop.run_in_executor(None, call),
-                timeout=float(os.getenv("TRIAGEPILOT_MODEL_TIMEOUT_SECONDS", "25")),
-            )
-            latency_ms = int((time.perf_counter() - started) * 1000)
-            text = getattr(response, "text", None)
-            if not isinstance(text, str) or not text.strip():
-                raise ValueError("Model returned an empty response")
-            tokens, cost_usd = self._extract_usage(response, bounded_prompt, text, model)
-            self.calls.append({
-                "operation": operation,
-                "model": model,
-                "provider": self._status.provider,
-                "mode": self._status.mode,
-                "latency_ms": latency_ms,
-                "tokens": tokens,
-                "cost_usd": cost_usd,
-                "outcome": "success",
-            })
-            increment_metric("model_calls")
-            increment_metric("model_latency_ms", latency_ms)
-            emit_log(
-                logger,
-                "Google AI model call completed",
-                operation=operation,
-                provider=self._status.provider,
-                model=model,
-                latency_ms=latency_ms,
-                tokens=tokens,
-                cost_usd=cost_usd,
-                outcome="success",
-            )
-            return text.strip()
-        except Exception as exc:
-            raw_err = str(exc).strip() or type(exc).__name__
-            safe_error = re.sub(r"(?i)(token|key|secret|password)\s*[=:]\s*\S+", r"\1=[REDACTED]", raw_err)[:500]
-            logger.error("Google AI operation %s failed: %s", operation, safe_error)
-            self.calls.append({
-                "operation": operation,
-                "model": model,
-                "provider": self._status.provider,
-                "mode": "fallback",
-                "latency_ms": 0,
-                "outcome": "fallback",
-                "error": safe_error,
-                "fallback_reason": f"{operation} failed: {safe_error}",
-            })
-            increment_metric("model_fallbacks")
-            emit_log(
-                logger,
-                "Google AI model call fell back",
-                operation=operation,
-                provider=self._status.provider,
-                model=model,
-                outcome="fallback",
-                fallback=True,
-                error=safe_error,
-                level=logging.WARNING,
-            )
-            return None
+            try:
+                started = time.perf_counter()
+                response = await asyncio.wait_for(
+                    loop.run_in_executor(None, call),
+                    timeout=float(os.getenv("TRIAGEPILOT_MODEL_TIMEOUT_SECONDS", "25")),
+                )
+                latency_ms = int((time.perf_counter() - started) * 1000)
+                text = getattr(response, "text", None)
+                if not isinstance(text, str) or not text.strip():
+                    raise ValueError("Model returned an empty response")
+                tokens, cost_usd = self._extract_usage(response, bounded_prompt, text, active_model)
+                self.calls.append({
+                    "operation": operation,
+                    "model": active_model,
+                    "provider": self._status.provider,
+                    "mode": self._status.mode,
+                    "latency_ms": latency_ms,
+                    "tokens": tokens,
+                    "cost_usd": cost_usd,
+                    "outcome": "success",
+                })
+                increment_metric("model_calls")
+                increment_metric("model_latency_ms", latency_ms)
+                emit_log(
+                    logger,
+                    "Google AI model call completed",
+                    operation=operation,
+                    provider=self._status.provider,
+                    model=active_model,
+                    latency_ms=latency_ms,
+                    tokens=tokens,
+                    cost_usd=cost_usd,
+                    outcome="success",
+                )
+                return text.strip()
+            except Exception as exc:
+                raw_err = str(exc).strip() or type(exc).__name__
+                last_error = re.sub(r"(?i)(token|key|secret|password)\s*[=:]\s*\S+", r"\1=[REDACTED]", raw_err)[:500]
+                is_model_unavailable = any(
+                    sig in last_error.lower()
+                    for sig in ("404", "not_found", "not found", "retired", "deprecated", "unsupported model")
+                )
+                if is_model_unavailable and idx + 1 < len(candidates):
+                    logger.warning(
+                        "Model %s unavailable (%s); routing %s to next-level model %s",
+                        active_model,
+                        last_error,
+                        operation,
+                        candidates[idx + 1],
+                    )
+                    continue
+                break
+
+        logger.error("Google AI operation %s failed: %s", operation, last_error)
+        self.calls.append({
+            "operation": operation,
+            "model": model,
+            "provider": self._status.provider,
+            "mode": "fallback",
+            "latency_ms": 0,
+            "outcome": "fallback",
+            "error": last_error,
+            "fallback_reason": f"{operation} failed: {last_error}",
+        })
+        increment_metric("model_fallbacks")
+        emit_log(
+            logger,
+            "Google AI model call fell back",
+            operation=operation,
+            provider=self._status.provider,
+            model=model,
+            outcome="fallback",
+            fallback=True,
+            error=last_error,
+            level=logging.WARNING,
+        )
+        return None
 
     async def generate_multimodal_json(
         self,

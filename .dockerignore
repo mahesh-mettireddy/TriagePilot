@@ -25,7 +25,13 @@ venv/
 .coverage
 htmlcov/
 
-# Logs & Brain
+# Logs, Runtime Audit & Brain
 *.log
 brain/
 data/live/
+audit_chain.json
+*.pptx
+*.pdf
+Presenter_Kit/
+DEMO_WALKTHROUGH.md
+READINESS.md

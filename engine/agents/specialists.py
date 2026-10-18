@@ -709,13 +709,14 @@ async def run_active_agents(
         list(plan.active_agents),
         budget=budget,
     )
+    from engine.ai_runtime import get_flash_model
     adk_meta = describe_adk_swarm(list(plan.active_agents))
     await _emit(event_queue, _make_event(seq, "adk_orchestration", {
         "native_adk_registered": adk_swarm is not None,
         "native_adk_executed": False,
         "execution": "registration_only",
         "active_agents": list(plan.active_agents),
-        "model": "gemini-2.5-flash",
+        "model": get_flash_model(),
         "tool_budget": budget.limit,
         "swarm_topology": adk_meta,
     }))

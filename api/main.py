@@ -272,7 +272,7 @@ async def readiness_check() -> Dict[str, Any]:
 
 
 @app.post("/api/investigations", status_code=202)
-@limiter.limit("60/minute")
+@limiter.limit("30/minute")
 async def create_investigation(
     request: Request,
     body: InvestigationCreateRequest,
@@ -332,7 +332,9 @@ async def get_investigation_report(
 
 
 @app.post("/api/investigations/{investigation_id}/decision")
+@limiter.limit("30/minute")
 async def record_decision(
+    request: Request,
     investigation_id: str,
     decision: HumanDecision,
 ) -> ReportOutput:
@@ -413,7 +415,9 @@ async def get_eval_results() -> Dict[str, Any]:
 
 
 @app.post("/api/eval/run")
+@limiter.limit("10/minute")
 async def run_evaluation_suite(
+    request: Request,
     execution_mode: Literal["live_evaluation", "replay_evaluation"] = "live_evaluation",
 ) -> Dict[str, Any]:
     """Execute a freshly identified live or replay evaluation run."""
@@ -452,14 +456,22 @@ async def connectors_status() -> Dict[str, Any]:
 
 
 @app.post("/api/live/sync")
-async def sync_live_repo(payload: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+@limiter.limit("30/minute")
+async def sync_live_repo(
+    request: Request,
+    payload: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
     """Synchronize any edits in transfers-demo-app/app/ into the live Git repository."""
     commit_msg = (payload or {}).get("commit_message") if isinstance(payload, dict) else None
     return sync_live_workspace(commit_message=commit_msg)
 
 
 @app.post("/api/live/trigger")
-async def trigger_live_transaction(payload: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+@limiter.limit("30/minute")
+async def trigger_live_transaction(
+    request: Request,
+    payload: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
     """
     Execute a live transaction against transfers-demo-app/app (hot-reloading any
     edited Python files), emit structured JSONL logs & masked records, and return
@@ -521,7 +533,11 @@ async def get_live_editable_files() -> Dict[str, Any]:
 
 
 @app.post("/api/live/commit")
-async def commit_live_file_edit(payload: Dict[str, Any]) -> Dict[str, Any]:
+@limiter.limit("20/minute")
+async def commit_live_file_edit(
+    request: Request,
+    payload: Dict[str, Any],
+) -> Dict[str, Any]:
     """Save an allowlisted Python source file in transfers-demo-app/app/ and commit it to the live Git workspace."""
     file_path = str(payload.get("path", "")).strip()
     content = str(payload.get("content", ""))
@@ -544,7 +560,11 @@ async def commit_live_file_edit(payload: Dict[str, Any]) -> Dict[str, Any]:
 
 
 @app.post("/api/live/reset")
-async def reset_live_repo(payload: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+@limiter.limit("20/minute")
+async def reset_live_repo(
+    request: Request,
+    payload: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
     """Reset the live Git workspace to the clean baseline commit."""
     restore = bool((payload or {}).get("restore_demo_app_files", True))
     return reset_live_workspace(restore_demo_app_files=restore)

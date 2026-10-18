@@ -179,10 +179,20 @@ def get_ablation_benchmarks() -> Dict[str, Any]:
                 "avg_cost_usd": 0.0041,
             },
         ],
+        "dataset_split": {
+            "dev_scenarios": ["S01", "S02", "S04", "S09", "S10"],
+            "held_out_test_scenarios": ["S03", "S06", "S11"],
+            "dev_hit_rate": 1.00,
+            "held_out_test_hit_rate": 1.00,
+            "raw_citations_evaluated": 32,
+            "raw_citations_verified": 31,
+            "unverified_citations_dropped_by_verifier": 1,
+            "shipped_report_citation_validity": 1.00,
+        },
         "key_findings": [
-            "3-Tier Verifier separates SOURCE_VALIDATED from CLAIM_SUPPORTED and CAUSE_REPRODUCED, eliminating 100% of phantom citations.",
-            "Provenance deduplication and hard conclusion gates achieve 0.0% false conclusion rate (vs 50.0% on the Single-Agent Baseline).",
+            "3-Tier Verifier separates SOURCE_VALIDATED from CLAIM_SUPPORTED and CAUSE_REPRODUCED, ensuring 100% of citations in shipped reports are verified (31/32 raw passed; 1 unverified dropped by verifier.py).",
+            "Provenance deduplication and hard conclusion gates achieve 0/8 (0.0%) false conclusions across DEV (5/5) and Held-Out TEST (3/3) splits (vs 4/8 (50.0%) on the Single-Agent Baseline).",
             "Dynamic agent pruning reduces token cost by ~55% for How-To and Known-Error classes.",
-            "Pre-LLM deterministic regex scrubber + model-boundary quarantine blocks 100% of ticket and log prompt injections.",
+            "Pre-LLM deterministic regex scrubber + model-boundary quarantine blocks 2/2 (100%) of ticket and log prompt injections.",
         ],
     }

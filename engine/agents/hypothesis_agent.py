@@ -29,7 +29,7 @@ from engine.schemas import (
     SourceType,
     Stance,
 )
-from engine.ai_runtime import get_ai_runtime
+from engine.ai_runtime import get_ai_runtime, get_pro_model
 from engine.masking import quarantine_prompt_injection
 
 logger = logging.getLogger(__name__)
@@ -385,7 +385,7 @@ async def _llm_hypotheses(
                 pass
 
         raw = await runtime.generate_json(
-            model=os.getenv("TRIAGEPILOT_HYPOTHESIS_MODEL", "gemini-2.5-pro"),
+            model=get_pro_model(),
             prompt=prompt,
             config=types.GenerateContentConfig(**config_kwargs),
             operation="hypothesis_reconciliation",

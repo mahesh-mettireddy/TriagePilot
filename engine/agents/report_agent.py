@@ -488,7 +488,7 @@ async def generate_report(
         investigation_id=investigation_id,
     )
 
-    from engine.ai_runtime import get_ai_runtime
+    from engine.ai_runtime import get_ai_runtime, get_flash_model
     runtime = get_ai_runtime()
     if (
         runtime.status.configured
@@ -515,7 +515,7 @@ async def generate_report(
                 'Return ONLY JSON: {"executive_summary": "...", "customer_reply_draft": "..."}'
             )
             raw = await runtime.generate_json(
-                model="gemini-2.5-flash",
+                model=get_flash_model(),
                 prompt=prompt,
                 config=types.GenerateContentConfig(
                     response_mime_type="application/json",

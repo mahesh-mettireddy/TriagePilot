@@ -56,7 +56,13 @@ out/
 .DS_Store
 Thumbs.db
 
-# Logs / Temp
+# Logs / Temp / Runtime Audit
 *.log
 scratch/
 data/live/
+audit_chain.json
+*.pptx
+*.pdf
+Presenter_Kit/
+DEMO_WALKTHROUGH.md
+READINESS.md

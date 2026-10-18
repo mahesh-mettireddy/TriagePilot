@@ -38,7 +38,7 @@ from datetime import datetime, timezone
 from typing import Any, Optional
 
 from engine.masking import detect_prompt_injection, mask_for_model, quarantine_prompt_injection
-from engine.ai_runtime import get_ai_runtime
+from engine.ai_runtime import get_ai_runtime, get_flash_model
 from engine.schemas import (
     AgentRoutingPlan,
     HumanContext,
@@ -360,7 +360,7 @@ class Planner:
             prompt = f"{_CLASSIFIER_PROMPT}\n\n---\nTICKET TEXT:\n{text[:1400]}\n---"
 
             raw = await self._runtime.generate_json(
-                model="gemini-2.5-flash",
+                model=get_flash_model(),
                 prompt=prompt,
                 config=types.GenerateContentConfig(
                     response_mime_type="application/json",
