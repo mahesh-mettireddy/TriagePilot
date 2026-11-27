@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { getEvalResults, getScenarios, runEvaluationSuite } from '../api';
 import { ScenarioMeta } from '../types';
+import { TelemetryROIStrip } from '../components/TelemetryROIStrip';
 import {
   Trophy,
   BarChart3,
@@ -61,6 +62,9 @@ export const EvalScreen: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      {/* BUILD 2036: Live Telemetry & ROI Strip */}
+      <TelemetryROIStrip />
+
       {/* Header Banner */}
       <div className="bg-slate-900/90 border border-slate-800/90 rounded-xl p-6 shadow-xl relative overflow-hidden">
         <div className="absolute right-0 top-0 bottom-0 w-96 bg-gradient-to-l from-teal-500/10 to-transparent pointer-events-none" />
