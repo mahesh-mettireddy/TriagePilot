@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import asyncio
+import base64
+import json
 import logging
 import os
 import re
 import time
 from dataclasses import dataclass
 from typing import Any, Callable
+
+import httpx
 
 from engine.observability import emit_log, increment_metric
 
@@ -376,6 +380,164 @@ class AIRuntime:
                 "outcome": "fallback",
                 "error": safe_error,
                 "fallback_reason": f"{operation} failed: {safe_error}",
+            })
+            increment_metric("model_fallbacks")
+            return None
+
+    async def generate_json_with_tier_fallover(
+        self,
+        *,
+        model: str,
+        prompt: str,
+        config: Any,
+        operation: str,
+    ) -> str | None:
+        """
+        4-tier descending failover for text-based JSON generation:
+        1. Gemini 2.5 Flash (via generate_json)
+        2. Hugging Face Inference Router (HF_TOKEN env var)
+        3. Groq OpenAI-compatible API (GROQ_API_KEY env var)
+        4. Returns None → caller synthesises deterministic fallback
+
+        Only tiers with credentials present are attempted.
+        """
+        # Tier 1: Google Gemini (existing path)
+        gemini_result = await self.generate_json(
+            model=model, prompt=prompt, config=config, operation=operation
+        )
+        if gemini_result is not None:
+            return gemini_result
+
+        # Tier 2: Hugging Face Inference Router
+        hf_token = (os.getenv("HF_TOKEN") or os.getenv("HUGGINGFACE_TOKEN") or "").strip()
+        if hf_token:
+            hf_model = (os.getenv("HF_MODEL") or "Qwen/Qwen2.5-72B-Instruct").strip()
+            hf_result = await self._call_openai_compat(
+                endpoint="https://router.huggingface.co/v1/chat/completions",
+                token=hf_token,
+                model=hf_model,
+                provider_name="huggingface",
+                operation=operation,
+                prompt=prompt,
+            )
+            if hf_result is not None:
+                return hf_result
+
+        # Tier 3: Groq
+        groq_key = (os.getenv("GROQ_API_KEY") or "").strip()
+        if groq_key:
+            groq_result = await self._call_openai_compat(
+                endpoint="https://api.groq.com/openai/v1/chat/completions",
+                token=groq_key,
+                model="llama-3.3-70b-versatile",
+                provider_name="groq",
+                operation=operation,
+                prompt=prompt,
+            )
+            if groq_result is not None:
+                return groq_result
+
+        # Tier 4: caller handles deterministic fallback
+        return None
+
+    async def _call_openai_compat(
+        self,
+        *,
+        endpoint: str,
+        token: str,
+        model: str,
+        provider_name: str,
+        operation: str,
+        prompt: str,
+        timeout: float = 20.0,
+    ) -> str | None:
+        """Call any OpenAI-compatible chat endpoint, return raw text or None."""
+        bounded_prompt = prompt[: int(os.getenv("TRIAGEPILOT_MAX_MODEL_INPUT_CHARS", "12000"))]
+        payload = {
+            "model": model,
+            "temperature": 0.2,
+            "messages": [
+                {
+                    "role": "system",
+                    "content": (
+                        "You are TriagePilot, an enterprise incident analyst. "
+                        "Return ONLY valid JSON matching the requested schema. No markdown fences."
+                    ),
+                },
+                {"role": "user", "content": bounded_prompt},
+            ],
+        }
+        if provider_name == "groq":
+            payload["response_format"] = {"type": "json_object"}
+
+        try:
+            started = time.perf_counter()
+            async with httpx.AsyncClient(timeout=timeout) as client:
+                resp = await client.post(
+                    endpoint,
+                    headers={
+                        "Authorization": f"Bearer {token}",
+                        "Content-Type": "application/json",
+                    },
+                    json=payload,
+                )
+            latency_ms = int((time.perf_counter() - started) * 1000)
+            if resp.status_code != 200:
+                logger.warning(
+                    "[%s] HTTP %d on operation %s", provider_name, resp.status_code, operation
+                )
+                self.calls.append({
+                    "operation": operation,
+                    "model": model,
+                    "provider": provider_name,
+                    "mode": provider_name,
+                    "latency_ms": latency_ms,
+                    "outcome": "error",
+                    "error": f"HTTP {resp.status_code}",
+                })
+                increment_metric("model_fallbacks")
+                return None
+
+            data = resp.json()
+            text = data.get("choices", [{}])[0].get("message", {}).get("content", "").strip()
+            if not text:
+                raise ValueError("empty response content")
+
+            tokens = data.get("usage", {}).get("total_tokens", max(1, len(text) // 4))
+            self.calls.append({
+                "operation": operation,
+                "model": model,
+                "provider": provider_name,
+                "mode": provider_name,
+                "latency_ms": latency_ms,
+                "tokens": tokens,
+                "cost_usd": 0.0,  # free-tier inference providers
+                "outcome": "success",
+            })
+            increment_metric("model_calls")
+            emit_log(
+                logger,
+                f"{provider_name} call completed",
+                operation=operation,
+                provider=provider_name,
+                model=model,
+                latency_ms=latency_ms,
+                outcome="success",
+            )
+            return text
+        except Exception as exc:
+            safe_err = re.sub(
+                r"(?i)(token|key|secret|password)\s*[=:]\s*\S+", r"\1=[REDACTED]", str(exc)
+            )[:300]
+            logger.warning("[%s] operation %s failed: %s", provider_name, operation, safe_err)
+            self.calls.append({
+                "operation": operation,
+                "model": model,
+                "provider": provider_name,
+                "mode": provider_name,
+                "latency_ms": 0,
+                "outcome": "fallback",
+                "error": safe_err,
             })
             increment_metric("model_fallbacks")
             return None

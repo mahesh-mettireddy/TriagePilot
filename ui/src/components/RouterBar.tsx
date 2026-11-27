@@ -141,6 +141,27 @@ export const RouterBar: React.FC<RouterBarProps> = ({ routingPlan, activeAgents 
           );
         })}
       </div>
+
+      {/* v2: 4-Tier LLM Failover Chain Indicator */}
+      <div className="mt-3 pt-2.5 border-t border-slate-800">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <span className="text-[9px] uppercase tracking-wider font-bold text-slate-500 mr-1">LLM Failover:</span>
+          {[
+            { label: 'Gemini 2.5 Flash', color: 'bg-blue-950 text-blue-300 border-blue-500/30', tier: '1' },
+            { label: 'HF Router', color: 'bg-orange-950 text-orange-300 border-orange-500/30', tier: '2' },
+            { label: 'Groq', color: 'bg-purple-950 text-purple-300 border-purple-500/30', tier: '3' },
+            { label: 'Deterministic', color: 'bg-emerald-950 text-emerald-300 border-emerald-500/30', tier: '4' },
+          ].map((t, i) => (
+            <React.Fragment key={t.tier}>
+              <span className={`text-[9px] font-mono font-semibold px-1.5 py-0.5 rounded border ${t.color}`}>
+                T{t.tier}: {t.label}
+              </span>
+              {i < 3 && <span className="text-slate-600 text-[9px]">→</span>}
+            </React.Fragment>
+          ))}
+          <span className="ml-1 text-[9px] font-medium text-slate-500 italic">zero-crash guarantee</span>
+        </div>
+      </div>
     </div>
   );
 };

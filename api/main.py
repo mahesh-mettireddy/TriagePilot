@@ -24,6 +24,8 @@ from sse_starlette.sse import EventSourceResponse
 
 import engine.audit as audit
 from api.a2a import router as a2a_router
+from api.voice import router as voice_router
+from api.metrics import router as metrics_router
 from api.ratelimit import limiter
 from api.sse import event_generator
 from engine.adapters.live_adapter import (
@@ -59,6 +61,8 @@ app = FastAPI(
 )
 
 app.include_router(a2a_router)
+app.include_router(voice_router)
+app.include_router(metrics_router)
 
 # Rate limiting
 app.state.limiter = limiter

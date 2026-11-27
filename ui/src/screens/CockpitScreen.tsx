@@ -24,6 +24,7 @@ import { EvidenceCardItem } from '../components/EvidenceCardItem';
 import { ProofModal } from '../components/ProofModal';
 import { PilotMiddleControls } from '../components/PilotMiddleControls';
 import { TimelineStream } from '../components/TimelineStream';
+import { VoiceInputWidget } from '../components/VoiceInputWidget';
 import {
   Play,
   Sparkles,
@@ -1112,18 +1113,24 @@ export const CockpitScreen: React.FC = () => {
                 <label className="text-[10px] uppercase font-bold text-slate-300">
                   Customer Complaint Text:
                 </label>
-                {preflightScan.accountCount > 0 && (
-                  <span className="text-[10px] font-mono text-emerald-400 flex items-center gap-1">
-                    <ShieldCheck className="w-3 h-3" />
-                    {preflightScan.accountCount} PII Masked
-                  </span>
-                )}
+                <div className="flex items-center gap-2">
+                  {preflightScan.accountCount > 0 && (
+                    <span className="text-[10px] font-mono text-emerald-400 flex items-center gap-1">
+                      <ShieldCheck className="w-3 h-3" />
+                      {preflightScan.accountCount} PII Masked
+                    </span>
+                  )}
+                  <VoiceInputWidget
+                    onTranscript={(text) => setTicketText((prev) => prev ? `${prev}\n${text}` : text)}
+                    disabled={isInvestigating}
+                  />
+                </div>
               </div>
               <textarea
                 value={ticketText}
                 onChange={(e) => setTicketText(e.target.value)}
                 className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-xs text-slate-100 focus:outline-none focus:border-teal-500 font-sans min-h-[105px] leading-relaxed"
-                placeholder="Paste customer incident ticket..."
+                placeholder="Paste customer incident ticket or click the mic to describe via voice…"
               />
               {preflightScan.hasInjection && (
                 <div className="px-2.5 py-1.5 rounded-lg bg-rose-950/80 border border-rose-500/40 text-[10px] font-mono text-rose-300 font-bold">

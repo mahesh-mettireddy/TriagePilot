@@ -247,3 +247,31 @@ export function subscribeToEvents(
     source.close();
   };
 }
+
+// ---------------------------------------------------------------------------
+// v2: Telemetry / ROI metrics
+// ---------------------------------------------------------------------------
+
+export interface TelemetrySummary {
+  total_investigations: number;
+  avg_latency_ms: number;
+  escalation_pct: number;
+  avg_time_saved_min: number;
+  total_cost_usd: number;
+  avg_roi_time_saved_min: number;
+}
+
+export async function getTelemetry(): Promise<{
+  summary: TelemetrySummary;
+  recent_snapshots: Record<string, unknown>[];
+}> {
+  const res = await fetch(`${API_BASE}/metrics/telemetry`);
+  if (!res.ok) throw new Error('Failed to fetch telemetry');
+  return res.json();
+}
+
+export async function getRoiMetrics(): Promise<Record<string, unknown>> {
+  const res = await fetch(`${API_BASE}/metrics/roi`);
+  if (!res.ok) throw new Error('Failed to fetch ROI metrics');
+  return res.json();
+}
