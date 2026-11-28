@@ -236,15 +236,13 @@ pytest -q
 python evals/run_benchmarks.py
 
 # UI build (0 TypeScript errors)
-(cd ui && npm run build)
+cd ui && npm run build
 
 # npm security audit (prod deps only)
-(cd ui && npm audit --omit=dev)
+cd ui && npm audit --omit=dev
 ```
 
 ---
-
-Run these commands from the repository root in Bash or a compatible shell. The subshells keep the working directory unchanged between UI checks. The incident evaluation fixtures and audit tooling originated in [Workstream B (PR #1)](https://github.com/mahesh-mettireddy/TriagePilot/pull/1).
 
 ## Benchmark Results
 
