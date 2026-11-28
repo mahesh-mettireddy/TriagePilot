@@ -26,6 +26,9 @@ import engine.audit as audit
 from api.a2a import router as a2a_router
 from api.voice import router as voice_router
 from api.metrics import router as metrics_router
+from api.ingest import router as ingest_router
+from api.connectors import router as connectors_live_router
+from api.chat import router as chat_router
 from api.ratelimit import limiter
 from api.sse import event_generator
 from engine.adapters.live_adapter import (
@@ -63,6 +66,9 @@ app = FastAPI(
 app.include_router(a2a_router)
 app.include_router(voice_router)
 app.include_router(metrics_router)
+app.include_router(ingest_router)
+app.include_router(connectors_live_router)
+app.include_router(chat_router)
 
 # Rate limiting
 app.state.limiter = limiter

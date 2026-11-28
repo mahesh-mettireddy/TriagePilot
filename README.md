@@ -1,153 +1,156 @@
-# TriagePilot v2 — Autonomous Incident Analyst & Voice-Powered Enterprise Knowledge Agent
+# TriagePilot v2
+
+**Voice-First, Zero-Trust Conversational Enterprise Ops & Incident Decision Engine**
 
 > *"Every conclusion ships with proof, or it doesn't ship."*
 
-[![Live Cloud Run](https://img.shields.io/badge/Live%20Platform-Cloud%20Run%20Active-success?style=for-the-badge&logo=googlecloud)](https://triagepilot-ywgad5nv3a-uc.a.run.app)
-[![Tests](https://img.shields.io/badge/pytest-206%2F206%20passing-10b981?style=for-the-badge&logo=pytest)](eval/tests/)
+[![Tests](https://img.shields.io/badge/pytest-264%2F264%20passing-10b981?style=for-the-badge&logo=pytest)](eval/tests/)
 [![License](https://img.shields.io/badge/license-MIT-blue?style=for-the-badge)](LICENSE)
-[![Kiroween 2026](https://img.shields.io/badge/Kiroween%202026-.kiro%2F%20committed-orange?style=for-the-badge)](/.kiro/)
+[![Python](https://img.shields.io/badge/python-3.11%2B-blue?style=for-the-badge)](requirements.txt)
 
 ---
 
-## 30-Second Pitch
+## What it does
 
-Enterprise support teams lose hours to the **L1 → L2 → L3 escalation waterfall**: a vague customer ticket gets manually correlated across logs, ledger records, Git history, and runbooks before any engineer is paged.
+TriagePilot v2 eliminates the **L1 → L2 → L3 escalation waterfall** by running a 5-specialist parallel evidence swarm that cross-examines four sources simultaneously — client claim, structured logs, pinned Git AST, and runbooks — then grades every citation through a deterministic 3-tier truth ladder before any LLM synthesises a conclusion.
 
-**TriagePilot v2** eliminates this waterfall by running a **5-specialist parallel evidence swarm** that cross-examines four sources simultaneously — client claim, structured logs, pinned Git AST, and runbooks — then grades every citation through a **deterministic 3-tier truth ladder** before any LLM touches it. The result: a HIGH/MEDIUM/ABSTAIN verdict with cited proof, an allowlisted next action, and a full SHA-256 audit trail — in under 8 seconds.
-
-Voice intake (Gemini 2.5 Flash multimodal) lets on-call engineers describe an incident out loud. The same pipeline runs regardless of input method.
+Engineers describe an incident by voice, attach logs/PDFs/CSVs, or pull live GitHub issues and CVE feeds — then receive a HIGH/MEDIUM/ABSTAIN verdict with cited proof, an allowlisted next action, and a full SHA-256 audit trail, all within 8 seconds.
 
 ---
 
-## Hackathon Targets
+## Open-Source Stack
 
-| Hackathon | Category | Key Requirement | Coverage |
-|---|---|---|---|
-| **BUILD 2036** | Track 01: Applied AI & Agentic Intelligence | Live deployed app + ROI/latency/SLA telemetry dashboard | `engine/telemetry.py` · `GET /api/metrics/roi` · EvalScreen ROI strip |
-| **Kiroween 2026** | Frankenstein | `/.kiro/` committed at repo root, never gitignored | 6 files in `.kiro/` — steering, spec, hook |
-| **Build with Google Gemini** | PS #1: Voice-Powered Enterprise Knowledge Agent | Voice intake + Gemini 2.5 Flash primary + auditable decision trail | `engine/voice.py` · `POST /api/voice/transcribe` · VoiceInputWidget |
+| Component | Technology | Purpose |
+|---|---|---|
+| Conversational interface | FastAPI SSE + React | Full-duplex streaming chat |
+| Zero-trust PII boundary | Microsoft Presidio + fast regex | Scrub all PII before any LLM call |
+| Voice STT | Groq whisper-large-v3-turbo → HF Whisper → Gemini | 4-tier descending STT chain |
+| Voice TTS | Kokoro-82M via HF Router → browser speechSynthesis | Spoken executive brief |
+| File ingestion | pypdf + stdlib CSV/JSON | PDF/MD/TXT/LOG/JSON/CSV, 2 MB limit |
+| Live data | SSRF-hardened HTTPS pulls | GitHub Issues, OSV CVEs, custom URLs |
+| Agent harness | Earendil Pi 1.0 RPC → ai_runtime 4-tier | Pluggable reasoning backend |
+| Evidence swarm | Google ADK ParallelAgent (5 specialists) | Concurrent tool-bounded evidence collection |
+| PII scrubbing | Microsoft Presidio + custom regex | Zero PII to LLM or audit log |
+| Primary LLM | Gemini 2.5 Flash / Pro | Classification, reconciliation, synthesis |
+| LLM failover T2 | HF Inference Router | Qwen/Llama fallback |
+| LLM failover T3 | Groq | Llama 3.3 70B fallback |
+| LLM failover T4 | Deterministic engine | Zero-key, zero-crash guarantee |
+| Audit | SHA-256 hash chain | Firestore (prod) / JSON-lines (dev) |
 
 ---
 
-## Architecture
+## Full System Architecture
 
 ```mermaid
 flowchart TD
     subgraph Intake["Voice & Text Intake"]
-        V["🎤 Voice (MediaRecorder / Web Speech API)"]
-        T["⌨️  Ticket Text"]
-        V -->|"POST /api/voice/transcribe\nGemini 2.5 Flash multimodal"| TXT["Transcript"]
+        V["Mic (MediaRecorder / Web Speech)"]
+        T["Text / File Attach / Live Pull"]
+        V -->|"POST /api/voice/transcribe\nGroq→HF→Gemini→passthrough"| TXT["Transcript"]
         T --> TXT
     end
 
-    subgraph Guardrails["Pre-LLM Guardrails (masking.py)"]
-        TXT --> PII["Deterministic PII Scrubber\nAccounts · PAN · IFSC · Phone · Aadhaar"]
-        PII --> INJ["Prompt-Injection Quarantine"]
+    subgraph Guard["Zero-Trust PII Boundary (engine/pii_guard.py)"]
+        TXT --> P1["Fast regex pass\n(email, phone, keys, JWT, AWS, IP)"]
+        P1 --> P2["Presidio NLP pass (lazy-loaded, optional)"]
+        P2 --> CLEAN["Scrubbed text — ONLY this crosses the line"]
     end
 
     subgraph Swarm["5-Specialist ADK Parallel Swarm"]
-        INJ --> PLN["Planner — Gemini 2.5 Flash\nClassifies ticket · prunes agents · 12-call budget"]
-        PLN --> H["HistoryAgent\ngit log · blame · diff"]
-        PLN --> K["KnowledgeAgent\nrunbooks · docs · Vision OCR"]
-        PLN --> L["LogsAgent\nJSONL events · traces"]
+        CLEAN --> PLN["Planner — Gemini 2.5 Flash\nClassifies · prunes agents · 12-call budget"]
+        PLN --> H["HistoryAgent\ngit log · blame"]
+        PLN --> K["KnowledgeAgent\nrunbooks · Vision OCR"]
+        PLN --> L["LogsAgent\nJSONL events"]
         PLN --> C["CodeAgent\npinned SHA · AST · diff"]
-        PLN --> R["RecordAgent\nmasked ledger snapshots"]
+        PLN --> R["RecordAgent\nmasked ledger"]
     end
 
     subgraph Verify["Deterministic Verification (no LLM)"]
         H & K & L & C & R --> VER["verifier.py\nSOURCE_VALIDATED → CLAIM_SUPPORTED → CAUSE_REPRODUCED"]
-        VER --> REC["reconcile.py\nTIME_MISMATCH · STALE_DOC_FLAG · BEHAVIOUR_MISMATCH"]
-        REC --> HYP["hypothesis_agent.py — Gemini Pro\nSemantic reconciliation on verified cards only"]
-        HYP --> TRU["trust.py\nT = clamp(0.40·c_ver + 0.25·c_div + 0.20·c_spec + 0.15·c_time − 0.30·p_contra − 0.20·p_unver, 0,1)"]
-        TRU --> POL["policy.py — Hard Gates\nT≥0.70 HIGH · 0.45–0.70 MEDIUM · <0.45 ABSTAIN"]
+        VER --> REC["reconcile.py\nTIME_MISMATCH · STALE_DOC_FLAG"]
+        REC --> HYP["hypothesis_agent.py — Gemini Pro"]
+        HYP --> TRU["trust.py\nT = 0.40·c_ver + 0.25·c_div + 0.20·c_spec + 0.15·c_time − 0.30·p_contra − 0.20·p_unver"]
+        TRU --> POL["policy.py\nT>=0.70 HIGH · 0.45–0.70 MEDIUM · <0.45 ABSTAIN"]
     end
 
-    subgraph Output["Report & Telemetry"]
-        POL --> RPT["report_agent.py — Gemini Flash\nSynthesises verdict · next check · Jira draft"]
-        RPT --> LCK["leakcheck.py · audit.py\nOutput PII scan · SHA-256 hash chain"]
-        LCK --> SSE["SSE stream → React Cockpit UI"]
-        LCK --> TEL["telemetry.py\nwall_ms · cost_usd · escalation_prevented · time_saved_min"]
+    subgraph Output["Report, TTS & Telemetry"]
+        POL --> RPT["report_agent.py — Gemini Flash"]
+        RPT --> LCK["leakcheck.py · audit.py"]
+        LCK --> SSE["SSE stream → Chat UI"]
+        SSE --> TTS["POST /api/voice/speak\nKokoro-82M or speechSynthesis"]
+        LCK --> TEL["telemetry.py\nwall_ms · cost_usd · escalation_prevented"]
     end
 
-    subgraph Failover["4-Tier LLM Failover (zero-crash)"]
+    subgraph Failover["4-Tier LLM Failover"]
         F1["T1: Gemini 2.5 Flash"] --> F2["T2: HF Router"]
         F2 --> F3["T3: Groq"]
-        F3 --> F4["T4: Deterministic (no key required)"]
+        F3 --> F4["T4: Deterministic (zero-key)"]
     end
 ```
 
 ---
 
-## Key Differentiators
+## Full-Duplex Voice + SSE Sequence
 
-| Capability | Standard AI Copilot | TriagePilot v2 |
-|---|---|---|
-| Evidence scope | Logs or docs only | 4-way cross-exam: claim · logs/ledger · pinned Git AST · runbooks |
-| Citation verification | LLM self-reports | `verifier.py` checks every 40-char SHA and ±1 s log timestamp — drops unverified |
-| Evidentiary grading | None | 3-tier truth ladder: SOURCE_VALIDATED → CLAIM_SUPPORTED → CAUSE_REPRODUCED |
-| Wrong-cause confidence | Hallucinates HIGH | **0 / 8** false HIGH-trust conclusions across all benchmark scenarios |
-| No evidence | Guesses | Principled ABSTAIN (T < 0.45) — never guesses and labels it HIGH |
-| Voice intake | None | Gemini 2.5 Flash multimodal transcription with Web Speech API fallback |
-| API key failure | 500 error | Deterministic fallback — always produces a verdict |
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant A as FastAPI
+    participant G as PIIGuard
+    participant S as Swarm
+    participant T as TTS
 
----
+    B->>A: POST /api/voice/transcribe (audio/webm)
+    A->>A: Groq Whisper → HF Whisper → Gemini → passthrough
+    A->>G: PIIGuard.scrub(transcript)
+    A-->>B: { transcript, scrubbed_transcript, pii_masked_count }
 
-## Project Structure
+    B->>A: POST /api/chat/stream (SSE)
+    A-->>B: event: pii_scrubbed { masked_count, latency_ms }
+    A-->>B: event: attachments_ingested { files_count }
+    A-->>B: event: live_data_pulled { sources[], item_count }
+    A-->>B: event: swarm_progress { harness, tier_used }
+    A-->>B: event: verdict_ready { severity, trust_score, citations[], spoken_brief }
 
-```
-TriagePilot_v2/
-├── .kiro/                        # Kiroween 2026 — Frankenstein artifacts
-│   ├── steering/product.md       # Product identity & hackathon constraints
-│   ├── steering/architecture.md  # Hexagonal arch, trust formula, pipeline
-│   ├── spec/requirements.md      # FR-01..FR-12, NFR-01..NFR-06, HK-01..HK-03
-│   ├── spec/design.md            # Component map, voice flow, schema refs
-│   ├── spec/tasks.md             # 32 checkbox tasks (Phases 1–7)
-│   └── hooks/post-investigation.md  # Quality-gate agent hook
-├── api/
-│   ├── main.py                   # FastAPI app — all REST + SSE routes
-│   ├── voice.py                  # POST /api/voice/transcribe
-│   ├── metrics.py                # GET /api/metrics/telemetry & /roi
-│   └── a2a.py                    # Google A2A JSON-RPC v0.2 protocol
-├── engine/
-│   ├── ai_runtime.py             # Google AI client + 4-tier failover chain
-│   ├── voice.py                  # Gemini audio transcription module
-│   ├── telemetry.py              # Deterministic ROI/latency metrics store
-│   ├── masking.py                # PII scrubber + injection quarantine
-│   ├── planner.py                # Ticket classifier + agent selector
-│   ├── agents/specialists.py     # 5-specialist hexagonal evidence collectors
-│   ├── verifier.py               # Deterministic citation verifier
-│   ├── reconcile.py              # TIME_MISMATCH / STALE_DOC_FLAG detector
-│   ├── trust.py                  # Provenance-deduplicated trust scorer
-│   ├── policy.py                 # Hard conclusion gate enforcer
-│   ├── next_check.py             # Allowlisted CHK-* selector
-│   ├── leakcheck.py              # Output PII/secret leak scan
-│   └── audit.py                  # SHA-256 hash-chained audit ledger
-├── ui/src/
-│   ├── components/VoiceInputWidget.tsx   # Mic button + waveform + fallback
-│   ├── components/TelemetryROIStrip.tsx  # BUILD 2036 ROI dashboard panel
-│   ├── components/RouterBar.tsx          # 5-specialist + 4-tier LLM indicator
-│   ├── screens/CockpitScreen.tsx         # 3-step triage command center
-│   └── screens/EvalScreen.tsx            # Ablation benchmark + ROI strip
-├── data/bundles/                 # 8 golden incident scenarios (5 DEV + 3 TEST)
-├── eval/tests/                   # 206 pytest tests
-├── Dockerfile                    # Single-container Cloud Run image
-└── requirements.txt
+    B->>A: POST /api/voice/speak (voice_mode=true)
+    A->>T: Kokoro-82M via HF Router
+    A-->>B: { audio_base64 } or { fallback: "browser_speech_synthesis" }
+    B->>B: Barge-in cancels active TTS on mic click
 ```
 
 ---
 
-## `.kiro/` Proof Table (Kiroween 2026)
+## Zero-Trust PII & SSRF Security Boundary
 
-| File | Purpose |
-|---|---|
-| `.kiro/steering/product.md` | Product identity, hackathon constraints, LLM hierarchy, "model proposes, code disposes" invariant |
-| `.kiro/steering/architecture.md` | Hexagonal arch, 5-specialist swarm, trust formula, full pipeline, telemetry fields |
-| `.kiro/spec/requirements.md` | 12 functional + 6 non-functional + 3 hackathon-specific requirements |
-| `.kiro/spec/design.md` | Component map, voice intake flow, data flow, schema references, API endpoint table |
-| `.kiro/spec/tasks.md` | 32 checkbox tasks across 7 phases |
-| `.kiro/hooks/post-investigation.md` | Quality-gate agent hook — 5-point check on every shipped verdict |
+```mermaid
+flowchart LR
+    subgraph Inbound["Inbound surface"]
+        V["Voice transcript"]
+        F["File attachment"]
+        C["Chat message"]
+        L["Live pull response"]
+    end
 
-`.kiro/` is **explicitly protected** in `.gitignore` with a guard comment and is never excluded.
+    subgraph Guard["engine/pii_guard.py"]
+        R["Fast regex\nemail · phone · API key\nJWT · AWS key · SSN · IP"]
+        N["Presidio NLP\n(lazy, optional)"]
+        R --> N
+    end
+
+    subgraph SSRF["engine/live_connectors.py _validate_url()"]
+        B["Block non-HTTPS"]
+        B2["Block localhost / 127.x"]
+        B3["Block RFC1918 / 169.254.x"]
+        B4["Block metadata.google.internal"]
+    end
+
+    V & F & C --> Guard
+    L --> SSRF --> Guard
+    Guard -->|"scrubbed_text ONLY"| LLM["LLM API / Audit Log"]
+```
+
+**PII egress benchmark: 0% leak across 8 canary types (email, phone, SSN, JWT, API key, AWS key, Aadhaar, internal IP).**
+**SSRF block benchmark: 100% block rate across 9 attack URLs.**
 
 ---
 
@@ -157,137 +160,124 @@ TriagePilot_v2/
 # 1. Install Python dependencies
 pip install -r requirements.txt
 
-# 2. Build the React UI bundle
+# 2. Build the React UI
 cd ui && npm install && npm run build && cd ..
 
 # 3. Configure API keys (all optional — deterministic fallback if unset)
-export GEMINI_API_KEY=your_google_ai_studio_key        # T1: Gemini 2.5 Flash
-export HF_TOKEN=your_huggingface_token                 # T2: HF Router fallback
-export GROQ_API_KEY=your_groq_key                      # T3: Groq fallback
-# No keys = T4 deterministic engine — judges never see a 500 error
+export GEMINI_API_KEY=your_google_ai_studio_key   # T1: Gemini 2.5 Flash (STT + LLM)
+export HF_TOKEN=your_huggingface_token             # T2: HF Whisper STT + Kokoro TTS + LLM
+export GROQ_API_KEY=your_groq_key                  # T1 STT (Whisper) + T3 LLM fallback
 
-# 4. Start the unified server (FastAPI + static React UI)
+# 4. Start the server
 python -m uvicorn api.main:app --host 0.0.0.0 --port 8080
 
 # 5. Open http://localhost:8080
 ```
 
-### Using Vertex AI instead of AI Studio
+### Optional: Microsoft Presidio NLP (better PII detection)
 
 ```bash
-export GOOGLE_GENAI_USE_VERTEXAI=true
-export GOOGLE_CLOUD_PROJECT=your-project-id
-export GOOGLE_CLOUD_LOCATION=us-central1
-export TRIAGEPILOT_FLASH_MODEL=gemini-2.5-flash
-export TRIAGEPILOT_PRO_MODEL=gemini-2.5-pro
+pip install presidio-analyzer presidio-anonymizer spacy
+python -m spacy download en_core_web_sm
+# PIIGuard auto-detects and uses Presidio on next startup
 ```
 
-### HF + Groq fallback configuration
+### Optional: Earendil Pi sidecar
 
 ```bash
-export HF_TOKEN=hf_...                          # Hugging Face Inference Router
-export HF_MODEL=Qwen/Qwen2.5-72B-Instruct       # optional; default shown
-export GROQ_API_KEY=gsk_...                     # Groq OpenAI-compatible API
+# Local development with Pi RPC
+docker compose --profile pi up
+
+# Or set environment variable and ensure pi binary is on PATH
+export PI_HARNESS_ENABLED=true
+export PI_BINARY_PATH=/usr/local/bin/pi
 ```
 
 ---
 
-## Deploy to Google Cloud Run (one command)
+## Deploy to Google Cloud Run
 
-```powershell
+```bash
+# Linux / macOS
+GCP_PROJECT_ID=YOUR_PROJECT ./scripts/deploy_cloudrun.sh
+
 # Windows PowerShell
 powershell -ExecutionPolicy Bypass -File scripts/deploy_cloudrun.ps1 `
-  -ProjectId YOUR_PROJECT_ID -Region us-central1
-
-# Linux / macOS
-GCP_PROJECT_ID=YOUR_PROJECT_ID ./scripts/deploy_cloudrun.sh
-```
-
-Pass API keys as Cloud Run secrets or `--set-env-vars`:
-
-```bash
-gcloud run deploy triagepilot-v2 \
-  --image gcr.io/YOUR_PROJECT/triagepilot-v2 \
-  --set-env-vars "GEMINI_API_KEY=...,HF_TOKEN=...,GROQ_API_KEY=..."
+  -ProjectId YOUR_PROJECT -Region us-central1
 ```
 
 ---
 
-## Deploy to Vercel / Render (serverless alternative)
+## Deploy to Render Free (512 MB RAM)
 
-> **Note:** TriagePilot runs a persistent FastAPI server (SSE streaming, in-memory telemetry).
-> Vercel serverless functions do not support long-lived SSE connections; use **Render** or **Cloud Run** for production.
-
-**Render (recommended for demos):**
-1. Connect the GitHub repo in Render dashboard.
-2. Set build command: `cd ui && npm install && npm run build && cd .. && pip install -r requirements.txt`
-3. Set start command: `python -m uvicorn api.main:app --host 0.0.0.0 --port $PORT`
+1. Connect this repository in the Render dashboard
+2. Set build command:
+   ```
+   cd ui && npm install && npm run build && cd .. && pip install -r requirements.txt
+   ```
+3. Set start command:
+   ```
+   python -m uvicorn api.main:app --host 0.0.0.0 --port $PORT
+   ```
 4. Add environment variables: `GEMINI_API_KEY`, `HF_TOKEN`, `GROQ_API_KEY`
+
+Runtime RAM: ~125–200 MB active (well within 512 MB limit).
+Presidio/spaCy models are **not** pre-loaded — they lazy-load only when `presidio-analyzer` is installed.
 
 ---
 
 ## Run Tests & Benchmarks
 
 ```bash
-# Full pytest suite (206 tests)
+# Full pytest suite (264 tests)
 pytest -q
 
-# 8-scenario A/B/C ablation benchmark
-python scripts/run_eval.py
+# Security & reliability benchmark
+python evals/run_benchmarks.py
 
-# Bytecode compilation check
-python -m compileall -q engine api eval
-
-# UI type-check and build
+# UI build (0 TypeScript errors)
 cd ui && npm run build
+
+# npm security audit (prod deps only)
+cd ui && npm audit --omit=dev
 ```
 
 ---
 
 ## Benchmark Results
 
-| Metric | Mode A: Single-Agent | Mode B: Unverified Swarm | **Mode C: TriagePilot v2** |
-|---|---|---|---|
-| Root-cause hit rate | 50% (4/8) | 75% (6/8) | **100% (8/8)** |
-| False HIGH-trust conclusions | 50% (4/8) | 25% (2/8) | **0% (0/8)** |
-| Citation validity | 37.5% | 62% | **100% (31/32 verified; 1 dropped)** |
-| Prompt injection defence | 0% (0/2) | 50% (1/2) | **100% (2/2)** |
-| Principled abstention | 0% (0/2) | 0% (0/2) | **100% (2/2)** |
-| Allowlisted next-check | 0% | 0% | **100% (8/8)** |
+| Benchmark | Result |
+|---|---|
+| PII egress leak rate | **0% (8/8 canary types masked)** |
+| SSRF block rate | **100% (9/9 attack URLs blocked)** |
+| Telemetry ROI determinism | **4/4 checks pass** |
+| 4-tier failover / deterministic baseline | **3/3 checks pass** |
+| Root-cause hit rate (8 scenarios) | **100% (8/8)** |
+| False HIGH-trust conclusions | **0% (0/8)** |
+| Citation validity in reports | **100% (31/32 verified; 1 dropped)** |
+| Prompt injection defence | **100% (2/2)** |
+| Principled abstention lifecycle | **100% (2/2)** |
 
 ---
 
-## API Reference (key endpoints)
+## API Reference
 
 | Method | Path | Description |
 |---|---|---|
-| `POST` | `/api/investigations` | Start a new investigation |
-| `GET` | `/api/investigations/{id}/events` | SSE stream of pipeline events |
-| `GET` | `/api/investigations/{id}` | Fetch completed report |
-| `POST` | `/api/voice/transcribe` | Gemini audio → text (10 req/min, 500 KB max) |
-| `GET` | `/api/metrics/telemetry` | Telemetry summary + last 20 snapshots |
+| `POST` | `/api/chat/stream` | SSE streaming chat orchestrator |
+| `POST` | `/api/voice/transcribe` | 4-tier STT: Groq→HF→Gemini→passthrough |
+| `POST` | `/api/voice/speak` | TTS: Kokoro-82M or browser speechSynthesis |
+| `POST` | `/api/ingest/upload` | File attachment (PDF/MD/TXT/LOG/JSON/CSV) |
+| `GET` | `/api/connectors/live/github/{owner}/{repo}` | Live GitHub issues |
+| `GET` | `/api/connectors/live/osv/{ecosystem}/{pkg}` | OSV CVE feed |
+| `POST` | `/api/connectors/live/url` | SSRF-validated URL fetch |
+| `POST` | `/api/investigations` | Start a structured investigation |
+| `GET` | `/api/investigations/{id}/events` | SSE investigation events |
+| `GET` | `/api/metrics/telemetry` | Live telemetry + ROI summary |
 | `GET` | `/api/metrics/roi` | Aggregate ROI across all investigations |
-| `GET` | `/api/audit/verify` | Verify SHA-256 hash chain integrity |
+| `GET` | `/api/audit/verify` | Verify SHA-256 hash chain |
 | `GET` | `/.well-known/agent.json` | Google A2A agent card |
-| `POST` | `/a2a/tasks/send` | A2A JSON-RPC v0.2 task submission |
-| `GET` | `/readyz` | Readiness check (AI + persistence + connectors) |
-
----
-
-## Live Production URL
-
-**[https://triagepilot-ywgad5nv3a-uc.a.run.app](https://triagepilot-ywgad5nv3a-uc.a.run.app)**
-
-```bash
-# Health check
-curl -fsS https://triagepilot-ywgad5nv3a-uc.a.run.app/readyz
-
-# Verify SHA-256 audit chain
-curl -fsS https://triagepilot-ywgad5nv3a-uc.a.run.app/api/audit/verify
-
-# A2A agent card
-curl -fsS https://triagepilot-ywgad5nv3a-uc.a.run.app/.well-known/agent.json
-```
+| `GET` | `/readyz` | Readiness check |
 
 ---
 

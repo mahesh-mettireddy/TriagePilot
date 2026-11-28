@@ -1,16 +1,13 @@
 """
 api/voice.py
 ------------
-FastAPI router for voice intake endpoints.
+FastAPI router for voice endpoints.
 
-Exposes a single endpoint:
+POST /api/voice/transcribe  — STT: Groq→HF→Gemini→passthrough (4-tier)
+POST /api/voice/speak       — TTS: Kokoro-82M via HF→browser fallback
 
-``POST /api/voice/transcribe``
-    Accepts a base64-encoded audio payload, calls :class:`VoiceTranscriber`,
-    and returns the transcript text, confidence, and source tag.
-
-Rate limiting: 10 requests per minute per remote IP.
-Maximum audio payload: 500 KB (base64-encoded, checked before decode).
+Rate limiting: 10 req/min on transcribe, 10 req/min on speak.
+Maximum audio payload: 500 KB (base64-encoded).
 """
 
 from __future__ import annotations
@@ -24,7 +21,7 @@ from pydantic import BaseModel, Field, field_validator
 from slowapi.util import get_remote_address
 
 from api.ratelimit import limiter
-from engine.voice import VoiceTranscriber
+from engine.voice import VoiceTranscriber, VoiceSpeaker
 
 logger = logging.getLogger("triagepilot.api.voice")
 
@@ -53,7 +50,12 @@ class TranscribeRequest(BaseModel):
         mime_type:  MIME type of the audio, e.g. ``"audio/webm"``.
     """
 
-    audio_b64: str = Field(..., description="Base64-encoded audio bytes.")
+    audio_b64: str = Field(default="", description="Base64-encoded audio bytes.")
+    passthrough_text: str | None = Field(
+        default=None,
+        max_length=4000,
+        description="Browser Web Speech transcript; skips server STT and is PII-scrubbed.",
+    )
     mime_type: str = Field(
         default="audio/webm",
         description='MIME type of the audio payload, e.g. "audio/webm".',
@@ -76,18 +78,23 @@ class TranscribeRequest(BaseModel):
 
 
 class TranscribeResponse(BaseModel):
-    """Response body for ``POST /api/voice/transcribe``.
-
-    Attributes:
-        text:       Transcribed (and sanitised) text.
-        confidence: Float in [0, 1] reflecting transcription confidence.
-        source:     Provenance tag: ``"gemini"``, ``"webspeech_passthrough"``,
-                    or ``"empty"``.
-    """
-
     text: str
     confidence: float
     source: str
+    pii_masked_count: int = 0
+
+    # Convenience aliases
+    @property
+    def transcript(self) -> str:
+        return self.text
+
+    @property
+    def scrubbed_transcript(self) -> str:
+        return self.text
+
+    @property
+    def stt_provider(self) -> str:
+        return self.source
 
 
 # ---------------------------------------------------------------------------
@@ -139,6 +146,7 @@ async def transcribe_audio(
         result = await transcriber.transcribe(
             audio_b64=body.audio_b64,
             mime_type=body.mime_type,
+            passthrough_text=body.passthrough_text,
         )
     except Exception as exc:
         logger.exception("Unexpected error in transcribe_audio: %s", exc)
@@ -148,4 +156,44 @@ async def transcribe_audio(
         text=result.text,
         confidence=result.confidence,
         source=result.source,
+        pii_masked_count=result.pii_masked_count,
     )
+# ---------------------------------------------------------------------------
+
+class SpeakRequest(BaseModel):
+    brief_text: str = Field(..., max_length=1000, description="Text to convert to speech.")
+
+
+class SpeakResponse(BaseModel):
+    audio_base64: str = ""
+    mime_type: str = "audio/wav"
+    tts_provider: str = "browser_speech_synthesis"
+    fallback: str = ""
+    brief_text: str = ""
+
+
+@router.post("/speak", response_model=SpeakResponse, summary="Generate spoken audio for a brief text.")
+@limiter.limit("10/minute")
+async def speak_brief(request: Request, body: SpeakRequest) -> SpeakResponse:
+    """
+    Generate a spoken executive brief from *brief_text*.
+
+    T1: Kokoro-82M via HF Inference Router (HF_TOKEN required).
+    T2: Returns ``{ fallback: "browser_speech_synthesis", brief_text }`` so the
+        UI can call ``window.speechSynthesis.speak()`` without error.
+
+    Rate limit: **10 requests per minute per IP**.
+    """
+    try:
+        speaker = VoiceSpeaker()
+        result = await speaker.speak(body.brief_text)
+        return SpeakResponse(
+            audio_base64=result.audio_base64,
+            mime_type=result.mime_type,
+            tts_provider=result.tts_provider,
+            fallback=result.fallback,
+            brief_text=result.brief_text,
+        )
+    except Exception as exc:
+        logger.exception("speak_brief error: %s", exc)
+        raise HTTPException(status_code=500, detail="TTS generation failed.") from exc

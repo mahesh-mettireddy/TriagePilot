@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { CockpitScreen } from './screens/CockpitScreen';
 import { EvalScreen } from './screens/EvalScreen';
 import { ArchitectureScreen } from './screens/ArchitectureScreen';
+import { ChatCockpit } from './screens/ChatCockpit';
 import { AuditDrawer } from './components/AuditDrawer';
 import { getReadiness, verifyAudit } from './api';
 import { ReadinessStatus } from './types';
@@ -17,7 +18,7 @@ import {
 } from 'lucide-react';
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<'cockpit' | 'eval' | 'architecture'>('cockpit');
+  const [activeTab, setActiveTab] = useState<'chat' | 'cockpit' | 'eval' | 'architecture'>('chat');
   const [isAuditDrawerOpen, setIsAuditDrawerOpen] = useState(false);
   const [readiness, setReadiness] = useState<ReadinessStatus | null>(null);
   const [auditCount, setAuditCount] = useState<number | null>(null);
@@ -76,6 +77,18 @@ export default function App() {
           {/* Primary Navigation Workspace Switcher */}
           <nav className="flex items-center bg-slate-900/90 p-1 rounded-xl border border-slate-800/90 text-xs font-semibold shadow-inner">
             <button
+              onClick={() => setActiveTab('chat')}
+              className={`flex items-center gap-2 px-4 py-1.5 rounded-lg transition-all ${
+                activeTab === 'chat'
+                  ? 'bg-gradient-to-r from-teal-600 to-teal-500 text-white shadow-md shadow-teal-950/80'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+              }`}
+            >
+              <Activity className="w-3.5 h-3.5" />
+              <span>Chat &amp; Ops</span>
+            </button>
+
+            <button
               onClick={() => setActiveTab('cockpit')}
               className={`flex items-center gap-2 px-4 py-1.5 rounded-lg transition-all ${
                 activeTab === 'cockpit'
@@ -84,7 +97,7 @@ export default function App() {
               }`}
             >
               <Activity className="w-3.5 h-3.5" />
-              <span>Triage Command Center</span>
+              <span>Triage Command</span>
             </button>
 
             <button
@@ -147,6 +160,7 @@ export default function App() {
 
       {/* Main Fluid Enterprise Workspace */}
       <main className="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-5">
+        {activeTab === 'chat' && <ChatCockpit />}
         {activeTab === 'cockpit' && <CockpitScreen />}
         {activeTab === 'eval' && <EvalScreen />}
         {activeTab === 'architecture' && <ArchitectureScreen />}

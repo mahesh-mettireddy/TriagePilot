@@ -101,11 +101,15 @@ class _JsonFileStore:
             if not self._path.exists():
                 return []
             entries: list[AuditChainEntry] = []
-            with self._path.open("r", encoding="utf-8") as fh:
+            with self._path.open("r", encoding="utf-8-sig") as fh:  # utf-8-sig strips BOM
                 for line in fh:
                     line = line.strip()
-                    if line:
+                    if not line or line.startswith("[") or line.startswith("#"):
+                        continue  # skip empty lines, legacy JSON arrays, comments
+                    try:
                         entries.append(AuditChainEntry.model_validate_json(line))
+                    except Exception:
+                        continue  # skip corrupt lines gracefully
             return entries
 
     def clear(self) -> None:
