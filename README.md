@@ -1,10 +1,10 @@
-# TriagePilot v2
+# TriagePilot PRO
 
 **Voice-First, Zero-Trust Conversational Enterprise Ops & Incident Decision Engine**
 
 > *"Every conclusion ships with proof, or it doesn't ship."*
 
-[![Tests](https://img.shields.io/badge/pytest-264%2F264%20passing-10b981?style=for-the-badge&logo=pytest)](eval/tests/)
+[![Tests](https://img.shields.io/badge/pytest-270%2F270%20passing-10b981?style=for-the-badge&logo=pytest)](eval/tests/)
 [![License](https://img.shields.io/badge/license-MIT-blue?style=for-the-badge)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.11%2B-blue?style=for-the-badge)](requirements.txt)
 
@@ -12,7 +12,7 @@
 
 ## What it does
 
-TriagePilot v2 eliminates the **L1 → L2 → L3 escalation waterfall** by running a 5-specialist parallel evidence swarm that cross-examines four sources simultaneously — client claim, structured logs, pinned Git AST, and runbooks — then grades every citation through a deterministic 3-tier truth ladder before any LLM synthesises a conclusion.
+TriagePilot PRO eliminates the **L1 → L2 → L3 escalation waterfall** by running a 5-specialist parallel evidence swarm that cross-examines four sources simultaneously — client claim, structured logs, pinned Git AST, and runbooks — then grades every citation through a deterministic 3-tier truth ladder before any LLM synthesises a conclusion.
 
 Engineers describe an incident by voice, attach logs/PDFs/CSVs, or pull live GitHub issues and CVE feeds — then receive a HIGH/MEDIUM/ABSTAIN verdict with cited proof, an allowlisted next action, and a full SHA-256 audit trail, all within 8 seconds.
 
@@ -229,7 +229,7 @@ Presidio/spaCy models are **not** pre-loaded — they lazy-load only when `presi
 ## Run Tests & Benchmarks
 
 ```bash
-# Full pytest suite (264 tests)
+# Full pytest suite (270 tests)
 pytest -q
 
 # Security & reliability benchmark

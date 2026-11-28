@@ -1,7 +1,7 @@
 /**
  * ChatCockpit.tsx
  *
- * Chat-first conversational command interface for TriagePilot v2.
+ * Chat-first conversational command interface for TriagePilot PRO.
  *
  * Layout:
  *   ┌─────────────────────────────────────────────────────────┐

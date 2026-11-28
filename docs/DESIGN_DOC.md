@@ -1,4 +1,4 @@
-# TriagePilot v2 — Flagship Voice-Chat-OS Design Document
+# TriagePilot PRO — Flagship Voice-Chat-OS Design Document
 
 ## Memory Budget (Render Free 512 MB)
 

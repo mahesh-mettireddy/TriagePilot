@@ -1,7 +1,7 @@
 /**
  * VoiceInputWidget.tsx
  *
- * Mic-button widget for TriagePilot v2 voice intake.
+ * Mic-button widget for TriagePilot PRO voice intake.
  *
  * Flow:
  *  1. User clicks the mic button → MediaRecorder captures audio (audio/webm).

@@ -1,4 +1,4 @@
-# TriagePilot v2 — System Design
+# TriagePilot PRO — System Design
 
 ---
 

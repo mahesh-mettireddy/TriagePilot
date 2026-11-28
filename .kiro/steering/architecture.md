@@ -1,4 +1,4 @@
-# TriagePilot v2 — Architecture Steering
+# TriagePilot PRO — Architecture Steering
 
 ## Architectural Pattern
 

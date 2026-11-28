@@ -1,8 +1,8 @@
-# TriagePilot v2 — Product Steering
+# TriagePilot PRO — Product Steering
 
 ## Product Identity
 
-**Name:** TriagePilot v2 — Autonomous Incident Analyst & Voice-Powered Enterprise Knowledge Agent
+**Name:** TriagePilot PRO — Autonomous Incident Analyst & Voice-Powered Enterprise Knowledge Agent
 
 **Core Mission:**
 Eliminate the L1→L2→L3 escalation waterfall via deterministic evidence verification combined with Gemini 2.5 Flash reasoning. Every verdict is grounded in verifiable evidence before any LLM synthesizes a conclusion. Time-to-resolution drops from hours to seconds.

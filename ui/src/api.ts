@@ -249,7 +249,7 @@ export function subscribeToEvents(
 }
 
 // ---------------------------------------------------------------------------
-// v2: Telemetry / ROI metrics
+// PRO: Telemetry / ROI metrics
 // ---------------------------------------------------------------------------
 
 export interface TelemetrySummary {

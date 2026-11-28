@@ -6,7 +6,7 @@ Fresh-eyes review after each slice. Every bug caught and its fix.
 |---|---|---|---|---|
 | 1 | Baseline | `_JsonFileStore.all()` crashed on a BOM or `[]` line in `audit_chain.json`, failing test collection (7 failures, 5 collection errors) | High | Read with `utf-8-sig`; skip blank, legacy-array and corrupt lines |
 | 2 | 2.4 Voice | `passthrough_text` PII count returned 0 because the count came from a second scrub of already-scrubbed text | Medium | Count taken from the first scrub of the raw text |
-| 3 | 2.4 Voice | `POST /api/voice/transcribe` had no `passthrough_text` field, so the browser-speech fallback returned empty text (also broke the v2 `VoiceInputWidget`) | High | Added optional field and wired it through; regression test `test_voice_passthrough_route_scrubs_pii` |
+| 3 | 2.4 Voice | `POST /api/voice/transcribe` had no `passthrough_text` field, so the browser-speech fallback returned empty text (also broke the `VoiceInputWidget`) | High | Added optional field and wired it through; regression test `test_voice_passthrough_route_scrubs_pii` |
 | 4 | 2.5 Pi | Fallback called `generate_json` (Gemini only), so chat never reached the HF and Groq tiers | High | Fallback now calls `generate_json_with_tier_fallover` |
 | 5 | 2.6 Chat | Blocking `httpx` connector calls ran on the event loop inside the SSE generator | Medium | Wrapped in `asyncio.to_thread` |
 | 6 | 2.6 Chat | Live-pulled data (GitHub issue text, URL bodies) reached the LLM prompt unscrubbed | High | Serialized live data goes through `PIIGuard.scrub` |

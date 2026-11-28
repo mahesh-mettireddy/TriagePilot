@@ -142,7 +142,7 @@ export const RouterBar: React.FC<RouterBarProps> = ({ routingPlan, activeAgents 
         })}
       </div>
 
-      {/* v2: 4-Tier LLM Failover Chain Indicator */}
+      {/* PRO: 4-Tier LLM Failover Chain Indicator */}
       <div className="mt-3 pt-2.5 border-t border-slate-800">
         <div className="flex items-center gap-1.5 flex-wrap">
           <span className="text-[9px] uppercase tracking-wider font-bold text-slate-500 mr-1">LLM Failover:</span>

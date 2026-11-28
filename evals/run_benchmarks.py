@@ -225,7 +225,7 @@ def main() -> int:
     all_passed = all(r.ok for r in results)
 
     print("\n" + "=" * 60)
-    print("TriagePilot v2 — Security & Reliability Benchmark")
+    print("TriagePilot PRO — Security & Reliability Benchmark")
     print("=" * 60)
     for r in results:
         print(r.report())

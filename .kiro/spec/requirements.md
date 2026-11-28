@@ -1,4 +1,4 @@
-# TriagePilot v2 — Requirements
+# TriagePilot PRO — Requirements
 
 ---
 

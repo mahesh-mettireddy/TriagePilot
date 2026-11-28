@@ -1,4 +1,4 @@
-# TriagePilot v2 — Implementation Tasks
+# TriagePilot PRO — Implementation Tasks
 
 ---
 
@@ -60,9 +60,9 @@
 
 - [ ] TASK-25: Run pytest -q and fix any regressions
 - [ ] TASK-26: Build UI bundle (npm run build in ui/)
-- [ ] TASK-27: Update README.md with v2 changelog section
+- [ ] TASK-27: Update README.md with PRO changelog section
 - [ ] TASK-28: Update ARCHITECTURE_AND_SPEC.md with voice + telemetry sections
 - [ ] TASK-29: Verify .kiro/ is NOT in .gitignore
-- [ ] TASK-30: git add -A && git commit "feat(v2): voice intake, telemetry ROI, 4-tier failover, .kiro Kiroween artifacts"
+- [ ] TASK-30: git add -A && git commit "feat(pro): voice intake, telemetry ROI, 4-tier failover, .kiro Kiroween artifacts"
 - [ ] TASK-31: git push origin feat/triagepilot-v2-final
 - [ ] TASK-32: STOP — await human confirmation before merging to main

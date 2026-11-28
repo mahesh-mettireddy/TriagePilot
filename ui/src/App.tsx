@@ -65,7 +65,7 @@ export default function App() {
                   TriagePilot<span className="text-teal-400 font-bold text-xs align-top ml-0.5">™</span>
                 </span>
                 <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-md bg-teal-950/90 text-teal-300 border border-teal-500/30">
-                  v2 ENTERPRISE
+                  PRO ENTERPRISE
                 </span>
               </div>
               <p className="text-[11px] text-slate-400 hidden sm:block tracking-tight">
